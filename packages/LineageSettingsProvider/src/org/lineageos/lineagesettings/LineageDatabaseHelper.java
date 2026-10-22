@@ -23,6 +23,8 @@ import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.Log;
 
+import com.android.internal.util.alch3my.Utils;
+
 import lineageos.providers.LineageSettings;
 
 import java.io.File;
@@ -37,7 +39,7 @@ public class LineageDatabaseHelper extends SQLiteOpenHelper{
     private static final boolean LOCAL_LOGV = false;
 
     private static final String DATABASE_NAME = "lineagesettings.db";
-    private static final int DATABASE_VERSION = 24;
+    private static final int DATABASE_VERSION = 25;
 
     public static class LineageTableNames {
         public static final String TABLE_SYSTEM = "system";
@@ -353,6 +355,23 @@ public class LineageDatabaseHelper extends SQLiteOpenHelper{
             upgradeVersion = 24;
         }
 
+        if (upgradeVersion < 25) {
+            // Earlier builds stored 0 even on phones without hardware keys, which left them
+            // with no navigation bar, and so no gestures, until it was turned on by hand.
+            if (hasNavbarByDefault()) {
+                SQLiteStatement stmt = null;
+                try {
+                    stmt = db.compileStatement(
+                            "UPDATE system SET value='1' WHERE name=? AND value='0'");
+                    stmt.bindString(1, LineageSettings.System.FORCE_SHOW_NAVBAR);
+                    stmt.execute();
+                } finally {
+                    if (stmt != null) stmt.close();
+                }
+            }
+            upgradeVersion = 25;
+        }
+
         // *** Remember to update DATABASE_VERSION above!
         if (upgradeVersion != newVersion) {
             Log.wtf(TAG, "warning: upgrading settings database to version "
@@ -460,8 +479,8 @@ public class LineageDatabaseHelper extends SQLiteOpenHelper{
             stmt = db.compileStatement("INSERT OR IGNORE INTO system(name,value)"
                     + " VALUES(?,?);");
             // System
-            loadIntegerSetting(stmt, LineageSettings.System.FORCE_SHOW_NAVBAR,
-                    R.integer.def_force_show_navbar);
+            loadSetting(stmt, LineageSettings.System.FORCE_SHOW_NAVBAR,
+                    hasNavbarByDefault() ? "1" : "0");
 
             loadIntegerSetting(stmt, LineageSettings.System.STATUS_BAR_QUICK_QS_PULLDOWN,
                     R.integer.def_qs_quick_pulldown);
@@ -597,6 +616,15 @@ public class LineageDatabaseHelper extends SQLiteOpenHelper{
     private void loadIntegerSetting(SQLiteStatement stmt, String name, int resId) {
         loadSetting(stmt, name,
                 Integer.toString(mContext.getResources().getInteger(resId)));
+    }
+
+    /**
+     * Whether the navigation bar starts out shown: always on phones without hardware keys,
+     * and on others when def_force_show_navbar asks for it.
+     */
+    private boolean hasNavbarByDefault() {
+        return Utils.hasNavbarByDefault(mContext)
+                || mContext.getResources().getInteger(R.integer.def_force_show_navbar) != 0;
     }
 
     private void loadSetting(SQLiteStatement stmt, String key, Object value) {
