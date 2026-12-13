@@ -88,12 +88,32 @@ public class ProfileTriggerHelper extends BroadcastReceiver {
         }
     }
 
+    public void destroy() {
+        mContext.getContentResolver().unregisterContentObserver(mSettingsObserver);
+        if (mFilterRegistered) {
+            try {
+                mContext.unregisterReceiver(this);
+            } catch (IllegalArgumentException ignored) {
+            }
+            mFilterRegistered = false;
+        }
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (intent == null) {
+            return;
+        }
         String action = intent.getAction();
+        if (action == null) {
+            return;
+        }
 
         if (action.equals(WifiManager.NETWORK_STATE_CHANGED_ACTION)) {
             NetworkInfo networkInfo = intent.getParcelableExtra(WifiManager.EXTRA_NETWORK_INFO);
+            if (networkInfo == null) {
+                return;
+            }
             NetworkInfo.DetailedState state = networkInfo.getDetailedState();
             if (NetworkInfo.DetailedState.DISCONNECTED.equals(state)) {
                 checkTriggers(Profile.TriggerType.WIFI, mLastConnectedSSID,
@@ -112,6 +132,9 @@ public class ProfileTriggerHelper extends BroadcastReceiver {
             int triggerState = action.equals(BluetoothDevice.ACTION_ACL_CONNECTED)
                     ? Profile.TriggerState.ON_CONNECT : Profile.TriggerState.ON_DISCONNECT;
             BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+            if (device == null) {
+                return;
+            }
 
             checkTriggers(Profile.TriggerType.BLUETOOTH, device.getAddress(), triggerState);
 /*        } else if (action.equals(AudioManager.A2DP_ROUTE_CHANGED_ACTION)) {
@@ -128,6 +151,9 @@ public class ProfileTriggerHelper extends BroadcastReceiver {
 
     private void checkTriggers(int type, String id, int newState) {
         final Profile activeProfile = mManagerService.getActiveProfileInternal();
+        if (activeProfile == null || id == null) {
+            return;
+        }
         final UUID currentProfileUuid = activeProfile.getUuid();
 
         boolean newProfileSelected = false;
@@ -170,6 +196,9 @@ public class ProfileTriggerHelper extends BroadcastReceiver {
     }
 
     private String removeDoubleQuotes(String string) {
+        if (string == null) {
+            return null;
+        }
         final int length = string.length();
         if (length >= 2) {
             if (string.startsWith("\"") && string.endsWith("\"")) {
