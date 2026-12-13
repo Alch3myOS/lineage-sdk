@@ -146,6 +146,9 @@ public class ProfileManagerService extends LineageSystemService {
     };
 
     private void maybeApplyActiveProfile() {
+        if (mActiveProfile == null) {
+            return;
+        }
         final List<Profile.ProfileTrigger> wiFiTriggers
                 = mActiveProfile.getTriggersFromType(Profile.TriggerType.WIFI);
         final List<Profile.ProfileTrigger> blueToothTriggers
@@ -167,10 +170,14 @@ public class ProfileManagerService extends LineageSystemService {
             }
             if (!selectProfile && blueToothTriggers.size() > 0) {
                 final BluetoothManager btm = mContext.getSystemService(BluetoothManager.class);
-                final Set<BluetoothDevice> pairedDevices = btm.getAdapter().getBondedDevices();
+                final Set<BluetoothDevice> pairedDevices =
+                        (btm != null && btm.getAdapter() != null)
+                                ? btm.getAdapter().getBondedDevices() : null;
                 final Set<String> connectedBTDevices = new ArraySet<>();
-                for (BluetoothDevice device : pairedDevices) {
-                    if (device.isConnected()) connectedBTDevices.add(device.getAddress());
+                if (pairedDevices != null) {
+                    for (BluetoothDevice device : pairedDevices) {
+                        if (device.isConnected()) connectedBTDevices.add(device.getAddress());
+                    }
                 }
                 for (Profile.ProfileTrigger trigger : blueToothTriggers) {
                     if (connectedBTDevices.contains(trigger.getId())
@@ -186,6 +193,9 @@ public class ProfileManagerService extends LineageSystemService {
     }
 
     private String removeDoubleQuotes(String string) {
+        if (string == null) {
+            return null;
+        }
         final int length = string.length();
         if (length >= 2) {
             if (string.startsWith("\"") && string.endsWith("\"")) {
@@ -198,6 +208,9 @@ public class ProfileManagerService extends LineageSystemService {
     private String getActiveSSID() {
         final WifiManager wifiManager
                 = (WifiManager) mContext.getSystemService(Context.WIFI_SERVICE);
+        if (wifiManager == null) {
+            return null;
+        }
         final WifiInfo wifiinfo = wifiManager.getConnectionInfo();
         if (wifiinfo == null) {
             return null;
@@ -286,6 +299,9 @@ public class ProfileManagerService extends LineageSystemService {
     }
 
     private void initialize(boolean skipFile) {
+        if (mTriggerHelper != null) {
+            mTriggerHelper.destroy();
+        }
         mTriggerHelper = new ProfileTriggerHelper(mContext, mHandler, this);
         mProfiles = new HashMap<>();
         mProfileNames = new HashMap<>();
@@ -641,11 +657,9 @@ public class ProfileManagerService extends LineageSystemService {
             }
         }
         if (dirty) {
-            try {
+            try (FileWriter fw = new FileWriter(PROFILE_FILE)) {
                 Log.d(TAG, "Saving profile data...");
-                FileWriter fw = new FileWriter(PROFILE_FILE);
                 fw.write(getXmlString());
-                fw.close();
                 Log.d(TAG, "Save completed.");
                 mDirty = false;
                 mBackupManager.dataChanged();
@@ -673,10 +687,10 @@ public class ProfileManagerService extends LineageSystemService {
     private void loadFromFile() throws XmlPullParserException, IOException {
         XmlPullParserFactory xppf = XmlPullParserFactory.newInstance();
         XmlPullParser xpp = xppf.newPullParser();
-        FileReader fr = new FileReader(PROFILE_FILE);
-        xpp.setInput(fr);
-        loadXml(xpp, mContext);
-        fr.close();
+        try (FileReader fr = new FileReader(PROFILE_FILE)) {
+            xpp.setInput(fr);
+            loadXml(xpp, mContext);
+        }
         persistIfDirty();
     }
 
