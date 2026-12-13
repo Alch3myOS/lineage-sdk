@@ -148,12 +148,13 @@ public class ChargingControlController extends LineageHealthFeature {
             return false;
         }
 
-        mCurrentProvider = getProviderForMode(mode);
+        ChargingControlProvider provider = getProviderForMode(mode);
 
-        if (mCurrentProvider == null) {
+        if (provider == null) {
             return false;
         }
 
+        mCurrentProvider = provider;
         putInt(LineageSettings.System.CHARGING_CONTROL_MODE, mode);
         return true;
     }

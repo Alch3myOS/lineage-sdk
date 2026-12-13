@@ -68,6 +68,9 @@ public class FastChargeController extends LineageHealthFeature {
     }
 
     public int[] getSupportedFastChargeModes() {
+        if (mFastCharge == null) {
+            return new int[0];
+        }
         try {
             long supportedFastChargeModes = mFastCharge.getSupportedFastChargeModes();
 
@@ -81,6 +84,9 @@ public class FastChargeController extends LineageHealthFeature {
 
     public int getFastChargeMode() {
         int[] supportedFastChargeModes = getSupportedFastChargeModes();
+        if (supportedFastChargeModes.length == 0) {
+            return 0;
+        }
         int defaultMode = supportedFastChargeModes[supportedFastChargeModes.length - 1];
 
         int mode = LineageSettings.System.getInt(mContentResolver,
