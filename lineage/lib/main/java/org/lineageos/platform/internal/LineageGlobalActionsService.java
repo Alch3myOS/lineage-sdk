@@ -77,8 +77,10 @@ public class LineageGlobalActionsService extends LineageSystemService {
     };
 
     private void populateUserConfig() {
-        mLocalUserConfig.clear();
-        mLocalUserConfig.addAll(Arrays.asList(getUserConfig()));
+        synchronized (mLocalUserConfig) {
+            mLocalUserConfig.clear();
+            mLocalUserConfig.addAll(Arrays.asList(getUserConfig()));
+        }
     }
 
     private String[] getUserConfig() {
@@ -94,23 +96,25 @@ public class LineageGlobalActionsService extends LineageSystemService {
     }
 
     private void updateUserConfigInternal(boolean enabled, String action) {
-        if (enabled) {
-            if (!mLocalUserConfig.contains(action)) {
-                mLocalUserConfig.add(action);
-            }
-        } else {
-            if (mLocalUserConfig.contains(action)) {
+        synchronized (mLocalUserConfig) {
+            if (enabled) {
+                if (!mLocalUserConfig.contains(action)) {
+                    mLocalUserConfig.add(action);
+                }
+            } else {
                 mLocalUserConfig.remove(action);
             }
+            saveUserConfig();
         }
-        saveUserConfig();
     }
 
     private void saveUserConfig() {
         List<String> actions = new ArrayList<String>();
-        for (String action : PowerMenuConstants.getAllActions()) {
-            if (mLocalUserConfig.contains(action)) {
-                actions.add(action);
+        synchronized (mLocalUserConfig) {
+            for (String action : PowerMenuConstants.getAllActions()) {
+                if (mLocalUserConfig.contains(action)) {
+                    actions.add(action);
+                }
             }
         }
 
@@ -147,8 +151,10 @@ public class LineageGlobalActionsService extends LineageSystemService {
 
         @Override
         public List<String> getLocalUserConfig() {
-            populateUserConfig();
-            return mLocalUserConfig;
+            synchronized (mLocalUserConfig) {
+                populateUserConfig();
+                return new ArrayList<String>(mLocalUserConfig);
+            }
         }
 
         @Override
