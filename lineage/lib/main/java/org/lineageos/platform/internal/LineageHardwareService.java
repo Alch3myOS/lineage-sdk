@@ -102,7 +102,7 @@ public class LineageHardwareService extends LineageSystemService {
         public boolean set(int feature, boolean enable) {
             switch(feature) {
                 case LineageHardwareManager.FEATURE_READING_ENHANCEMENT:
-                    if (mAcceleratedTransform) {
+                    if (mAcceleratedTransform && mDTMService != null) {
                         mReadingEnhancementEnabled = enable;
                         mDTMService.setColorMatrix(LEVEL_COLOR_MATRIX_READING,
                                 enable ? MATRIX_GRAYSCALE : MATRIX_NORMAL);
@@ -147,7 +147,7 @@ public class LineageHardwareService extends LineageSystemService {
         }
 
         public boolean setDisplayColorCalibration(int[] rgb) {
-            if (mAcceleratedTransform) {
+            if (mAcceleratedTransform && mDTMService != null && rgb != null && rgb.length >= 3) {
                 mCurColors = rgb;
                 mDTMService.setColorMatrix(LEVEL_COLOR_MATRIX_CALIB, rgbToMatrix(rgb));
                 return true;
@@ -241,7 +241,7 @@ public class LineageHardwareService extends LineageSystemService {
                 Log.e(TAG, "Display color calibration is not supported");
                 return false;
             }
-            if (rgb.length < 3) {
+            if (rgb == null || rgb.length < 3) {
                 Log.e(TAG, "Invalid color calibration");
                 return false;
             }
